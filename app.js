@@ -12,8 +12,14 @@ const THEMES = {menthe:["Menthe",30], soleil:["Soleil",30]};
 
 // ---------- État ----------
 const fresh = () => ({xp:0,coins:5,streak:0,lastDay:null,est:null,badges:[],box:{},sessions:0,voiceOk:0,cats:[],theme:"",themes:[],punchDay:null});
-let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}"));
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+let S = fresh();
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+// Petit message à l'écran (remplace alert, qui est bloqué dans certains cadres)
+function note(msg){
+  const t = h("div",{class:"toast",role:"status"},msg);
+  document.body.append(t); setTimeout(()=>t.remove(),2800);
+}
 const today = () => new Date().toISOString().slice(0,10);
 const rank = () => RANKS.filter(r => S.xp >= r[0]).pop()[1];
 
@@ -85,13 +91,18 @@ function home(){
       S.punchDay===d ? h("p",{class:"muted"},"✅ Récompense du jour déjà récupérée.") : "")
   );
 }
+function claimPunch(){
+  if(S.punchDay!==today()){ S.punchDay=today(); S.coins+=3; save(); note("+3 🪙 !"); }
+  home();
+}
 function sayPunch(p){
   listen(res => {
     const ok = res.some(t => norm(t).split(" ").filter(x=>norm(p.en).includes(x)).length >= norm(p.en).split(" ").length*.6);
-    alert(ok ? "Bien dit ! 👏" : "Presque ! Réécoute et réessaie.");
-    if(ok && S.punchDay!==today()){ S.punchDay=today(); S.coins+=3; save(); renderStats(); home(); }
+    note(ok ? "Bien dit ! 👏" : "Presque ! Réécoute et réessaie.");
+    if(ok) claimPunch();
   }, () => {
-    if(confirm("Reconnaissance vocale indisponible. Tu l'as dite à voix haute ?") && S.punchDay!==today()){ S.punchDay=today(); S.coins+=3; save(); home(); }
+    note("Micro indisponible ici : dis-la à voix haute, puis clique sur « Je l'ai dite ».");
+    $app.lastElementChild.append(btn("✅ Je l'ai dite", claimPunch, true));
   });
 }
 
@@ -206,7 +217,7 @@ function shop(){
     Object.entries(THEMES).map(([id,[name,price]]) => {
       const own = S.themes.includes(id);
       return h("div",{},btn(own ? (S.theme===id?"✅ ":"🎨 ")+"Thème "+name : `Thème ${name} — ${price} 🪙`, () => {
-        if(own){ S.theme = S.theme===id ? "" : id; } else if(S.coins>=price){ S.coins-=price; S.themes.push(id); S.theme=id; } else { return alert("Pas assez de pièces !"); }
+        if(own){ S.theme = S.theme===id ? "" : id; } else if(S.coins>=price){ S.coins-=price; S.themes.push(id); S.theme=id; } else { return note("Pas assez de pièces !"); }
         save(); renderStats(); shop(); }, true));
     }),
     btn("Retour",home)));
