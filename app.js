@@ -44,9 +44,18 @@ function renderStats(){
 function addBadge(id){ if(!S.badges.includes(id)){ S.badges.push(id); return BADGES[id]; } }
 
 // ---------- Voix (API du navigateur) ----------
+// Choisit la meilleure voix anglaise disponible sur l'appareil (les voix "Natural" ou "Online" sont neuronales)
+let VOICE = null;
+function pickVoice(){
+  const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^en[-_]/i.test(v.lang));
+  const score = v => (/natural|neural/i.test(v.name)?6:0) + (/online/i.test(v.name)?3:0) + (/google|samantha|aria|jenny|ava|zira/i.test(v.name)?2:0) + (/en[-_]US/i.test(v.lang)?1:0) - (v.localService && !/natural|samantha|ava/i.test(v.name)?1:0);
+  VOICE = vs.sort((a,b) => score(b)-score(a))[0] || null;
+}
+if ("speechSynthesis" in window){ speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); }
 function speak(text){
   if(!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text); u.lang="en-US"; u.rate=.9;
+  if(VOICE) u.voice = VOICE;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
